@@ -30,10 +30,13 @@ MU = (1.0, 3.0, 9.0)
 BLUE, RED, MAGENTA, GREEN, CYAN = "#0000ff", "#ff0000", "#ff00ff", "#00ff00", "#00ffff"
 BLACK, WHITE, GRAY = "#000000", "#ffffff", "#808080"
 STYLE = {"exact": (BLACK, "s"), "feedback": (BLUE, "o"), "ema": (CYAN, "D"), "robd": (MAGENTA, "^"),
-         "l1": (RED, "v"), "mpc-persistence": (WHITE, "h"), "mpc-oracle": (GREEN, "*")}
+         "l1": (RED, "v"), "mpc-persistence": (WHITE, "h"), "mpc-oracle": (GREEN, "*"),
+         "mpc-seasonal": (GRAY, "p"), "mpc-ar": (WHITE, "X"), "mpc-oracle-requests": (GREEN, "P")}
 NAMES = {"feedback": "Feedback", "ema": "Exponential smoothing", "robd": "Regularized OBD",
          "l1": "Absolute penalty", "mpc-oracle": "MPC, oracle", "mpc-persistence": "MPC, persistence",
-         "exact": "Exact"}
+         "exact": "Exact", "mpc-seasonal": "MPC, seasonal naive", "mpc-ar": "MPC, seasonal AR",
+         "mpc-oracle-requests": "MPC, oracle requests"}
+FORECAST_FAMS = ["mpc-persistence", "mpc-seasonal", "mpc-ar", "mpc-oracle-requests", "mpc-oracle"]
 
 plt.rcParams.update({
     "font.family": "DejaVu Sans", "font.size": 10,
@@ -57,7 +60,7 @@ def mark(ax, x, y, fam, ls="none", **kw):
     color, marker = STYLE[fam]
     line = BLACK if color == WHITE else color
     return ax.plot(x, y, ls=ls, marker=marker, color=line, mfc=color, mec=BLACK, mew=.45,
-                   ms=7 if marker == "*" else 5, lw=1.5, label=NAMES[fam], **kw)
+                   ms=7 if marker in ("*", "P", "X") else 5, lw=1.5, label=NAMES[fam], **kw)
 
 
 def save(fig, name):
@@ -77,6 +80,8 @@ def family(row):
 
 def load_rules():
     r = pd.read_csv(RES / "rules.csv")
+    if (RES / "forecast_mpc.csv").exists():
+        r = pd.concat([r, pd.read_csv(RES / "forecast_mpc.csv")], ignore_index=True)
     r["family"] = r.apply(family, axis=1)
     return r
 
@@ -116,8 +121,10 @@ def pareto(r, summary):
     for ax, col, lab, title in [(axes[0], "V", "Absolute movement $V$", "A   Absolute movement"),
                                 (axes[1], "V2", "Squared movement $V_2$", "B   Squared movement")]:
         panel(ax, title)
-        for fam in ["feedback", "ema", "l1", "robd", "mpc-persistence", "mpc-oracle"]:
+        for fam in ["feedback", "ema", "l1", "robd"] + FORECAST_FAMS:
             a = agg[agg.family == fam].sort_values(col)
+            if a.empty:
+                continue
             mark(ax, a[col], a.dQ, fam, ls="-" if fam in ("feedback", "ema", "l1") else "none", zorder=3)
         mark(ax, [exact[col].mean()], [0], "exact", zorder=4)
         ax.set_xlabel(lab)
@@ -146,8 +153,10 @@ def horizon(r, summary):
     for mu in MU:
         c = comp[comp.mu == mu].set_index("block")
         opt = c.excess_opt_upper
-        for fam in ["exact", "feedback", "ema", "robd", "l1", "mpc-oracle", "mpc-persistence"]:
+        for fam in ["exact", "feedback", "ema", "robd", "l1"] + FORECAST_FAMS:
             sub = r[r.family == fam]
+            if sub.empty:
+                continue
             for cfg, g in sub.groupby("config"):
                 g = g.set_index("block").sort_index()
                 ex = g[f"phi_{mu:g}"] - qstar
@@ -183,7 +192,9 @@ def horizon(r, summary):
     tests = {}
     for mu in MU:
         fb = sel[(sel.mu == mu) & (sel.family == "feedback")].ratios.iloc[0]
-        for fam in ["exact", "ema", "robd", "l1", "mpc-oracle", "mpc-persistence"]:
+        for fam in ["exact", "ema", "robd", "l1"] + FORECAST_FAMS:
+            if sel[(sel.mu == mu) & (sel.family == fam)].empty:
+                continue
             o = sel[(sel.mu == mu) & (sel.family == fam)].ratios.iloc[0]
             diff = o - fb
             lo, hi = paired_bootstrap(diff)
@@ -201,12 +212,12 @@ def horizon(r, summary):
 
     fig, ax = plt.subplots(figsize=(7.2, 3.6))
     panel(ax)
-    fams = ["exact", "feedback", "ema", "robd", "l1", "mpc-persistence", "mpc-oracle"]
-    width = 0.12
+    fams = [f for f in ["exact", "feedback", "ema", "robd", "l1"] + FORECAST_FAMS if f in set(sel.family)]
+    width = 0.8 / len(fams)
     for i, fam in enumerate(fams):
         for k, mu in enumerate(MU):
             v = sel[(sel.mu == mu) & (sel.family == fam)].ratios.iloc[0]
-            x = k + (i - 3) * width
+            x = k + (i - (len(fams) - 1) / 2) * width
             jitter = np.random.default_rng(i).uniform(-0.03, 0.03, v.size)
             ax.scatter(x + jitter, v, color=GRAY, alpha=.35, s=7, edgecolors="none", zorder=1)
             lo, hi = paired_bootstrap(v)
@@ -219,7 +230,7 @@ def horizon(r, summary):
     ax.set_xticklabels([rf"$\mu={m:g}$" for m in MU])
     ax.set_ylabel("Avoidable cost / clairvoyant")
     ax.set_ylim(0.9, None)
-    ax.legend(loc="lower center", bbox_to_anchor=(.5, 1.0), ncol=4, frameon=False,
+    ax.legend(loc="lower center", bbox_to_anchor=(.5, 1.0), ncol=5, frameon=False,
               columnspacing=1.5, handlelength=1.6)
     save(fig, "horizon_ratio")
     return sel
@@ -273,10 +284,19 @@ def external_table():
     """LaTeX fragment for Table tab:external (run after main())."""
     summ = json.loads((RES / "summary.json").read_text())
     r = load_rules()
-    secs = r.groupby("family").seconds.mean()
+    if (RES / "timing.csv").exists():
+        # all rules timed in one run by time_comparison_table.py
+        tm = pd.read_csv(RES / "timing.csv")
+        tm["family"] = tm.apply(family, axis=1)
+        secs = tm.groupby("family").seconds.mean()
+    else:
+        secs = r.groupby("family").seconds.mean()
     rows = [("exact", "Exact (myopic)"), ("feedback", "Feedback"), ("ema", "Exponential smoothing"),
             ("robd", "Regularized OBD"), ("l1", "Absolute penalty"),
-            ("mpc-persistence", "MPC, persistence"), ("mpc-oracle", "MPC, oracle")]
+            ("mpc-persistence", "MPC, persistence"), ("mpc-seasonal", "MPC, seasonal naive"),
+            ("mpc-ar", "MPC, seasonal AR"), ("mpc-oracle-requests", "MPC, oracle requests"),
+            ("mpc-oracle", "MPC, oracle")]
+    rows = [z for z in rows if f"3:{z[0]}" in summ["horizon_selected"]]
     def pp(x):
         # percentage points, signed, without a negative zero
         s = f"{100 * x:+.1f}"

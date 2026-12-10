@@ -1,8 +1,8 @@
 {
-  "title": "Resource allocation under strict service priorities with temporal smoothing and ramp limits",
+  "title": "Priority-preserving projected resource allocation: reproducibility package",
   "upload_type": "software",
-  "version": "0.4.0",
-  "description": "Open research software and recorded experiments for allocating a divisible resource under fixed service priorities. The implementation selects allocations on priority optimal faces using quadratic temporal smoothing, supports weighted service metrics and hierarchical capacities, and handles ramp limits with explicit emergency actions. The package includes comparisons with exponential smoothing, regularized online balanced descent, an absolute movement penalty and predictive control with persistence or oracle forecasts. Full horizon clairvoyant solutions, numerical bound checks, dataset manifests, saved trajectories, tests and figure generation scripts are included. The electricity and bike rental datasets are retrieved from the UCI Machine Learning Repository by a checksum verified downloader. Capacities, priority classes and disruptions are constructed experimental parameters. Code is licensed under MIT. Original results and documentation are licensed under CC BY 4.0. Editable manuscript sources and editorial documents are excluded.",
+  "version": "0.5.0",
+  "description": "Code, data manifests and numerical results for a computational study of divisible-resource allocation under strict service priorities. Includes projected feedback on priority faces, comparison rules (exponential smoothing, regularized online balanced descent, absolute movement penalty, receding-horizon control), clairvoyant horizon optima, weighted and hierarchical priority faces with a two-level feeder tree, closed-loop ramp limits with recovery bounds, and receding-horizon control with seasonal naive and seasonal autoregressive forecasts. The UCI datasets are downloaded by the supplied script and are not redistributed.",
   "creators": [
     {
       "name": "Bezoui, Madani",

@@ -1,9 +1,9 @@
 cff-version: 1.2.0
 message: "If you use this software or its results, please cite it as below."
-title: "Resource allocation under strict service priorities with temporal smoothing and ramp limits"
+title: "Priority-preserving projected resource allocation: reproducibility package"
 type: software
-version: 0.4.0
-date-released: '2026-10-30'
+version: 0.5.0
+date-released: '2026-12-10'
 authors:
   - family-names: Bezoui
     given-names: Madani
@@ -11,11 +11,11 @@ authors:
 license:
   - MIT
   - CC-BY-4.0
-abstract: "Code, data manifests and results for divisible-resource allocation under strict service priorities: projected feedback on priority faces, external smoothing rules, clairvoyant horizon optima, weighted and hierarchical faces, and closed-loop ramp limits."
+abstract: "Code, data manifests and results for divisible-resource allocation under strict service priorities: projected feedback on priority faces, external smoothing rules, clairvoyant horizon optima, weighted and hierarchical faces, and closed-loop ramp limits, forecast-based receding-horizon control and a two-level feeder tree."
 keywords:
   - resource allocation
   - lexicographic optimization
   - smoothed online optimization
   - load curtailment
 repository-code: "https://github.com/MadBezoui/priority-preserving-allocation"
-doi: 10.5281/zenodo.23811683
+doi: 10.5281/zenodo.23457661
